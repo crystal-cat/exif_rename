@@ -77,9 +77,12 @@ def get_exif_timestamp(filename: str | Path) -> datetime.datetime:
         datetime_tuple = tuple(map(int, m.groups()))
     else:
         raise TimestampReadException('invalid EXIF timestamp format')
-    return datetime.datetime(
+    try:
+        return datetime.datetime(
             datetime_tuple[0], datetime_tuple[1], datetime_tuple[2],
             datetime_tuple[3], datetime_tuple[4], datetime_tuple[5])
+    except ValueError as exc:
+        raise TimestampReadException(f'invalid EXIF timestamp: {exc}') from exc
 
 
 def get_filename_timestamp(filename: str,
