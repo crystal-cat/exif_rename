@@ -139,6 +139,38 @@ class TestTimestamp:
         with pytest.raises(exif_rename.TimestampReadException):
             exif_rename.get_exif_timestamp(__file__)
 
+    def test_image_without_exif(self):
+        with pytest.raises(exif_rename.TimestampReadException,
+                           match='does not contain an EXIF timestamp'):
+            exif_rename.get_exif_timestamp(datadir / '20191027_121401.jpg')
+
+    def test_exif_without_timestamp(self, monkeypatch, sammy_sleepy):
+        tags = {'EXIF ExifVersion': '0232'}
+        monkeypatch.setattr(exif_rename.exifread, 'process_file',
+                            lambda fh: tags)
+        with pytest.raises(exif_rename.TimestampReadException,
+                           match='does not contain an EXIF timestamp'):
+            exif_rename.get_exif_timestamp(sammy_sleepy)
+
+    @pytest.mark.parametrize('timestamp', [
+        'not a date',
+        '0000:00:00 00:00:00',
+        '2019:02:29 15:37:10',
+    ])
+    def test_corrupt_exif_timestamp(self, monkeypatch, timestamp):
+        tags = {'EXIF DateTimeDigitized': timestamp}
+        monkeypatch.setattr(exif_rename.exifread, 'process_file',
+                            lambda fh: tags)
+        sample = datadir / '20191027_121401.jpg'
+        with pytest.raises(exif_rename.TimestampReadException):
+            exif_rename.get_exif_timestamp(sample)
+
+        # A corrupt timestamp must not prevent trying the next source.
+        assert exif_rename.get_timestamp(
+            sample, [DateSource.EXIF, DateSource.FILE_NAME],
+            '%Y%m%d_%H%M%S.jpg') == (
+                DateSource.FILE_NAME, datetime(2019, 10, 27, 12, 14, 1))
+
     def test_unknown_source(self, args):
         args['date_sources'] = ['meow']
         with pytest.raises(ValueError):
