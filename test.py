@@ -216,6 +216,37 @@ class TestConfig:
         assert conf['files'] == [Path('FOO')]
 
 
+class TestFindUniqueFilename:
+    @pytest.mark.parametrize(
+        ['existing', 'expected'],
+        [
+            ([], 'photo.jpg'),
+            (['photo.jpg'], 'photo-1.jpg'),
+            (['photo.jpg', 'photo-1.jpg', 'photo-3.jpg'], 'photo-2.jpg'),
+        ])
+    def test_first_available_name(self, tmp_path, args, existing, expected):
+        for name in existing:
+            (tmp_path / name).touch()
+
+        r = exif_rename.Renamer(args)
+        candidate = r.find_unique_filename(tmp_path, 'photo', '.jpg')
+        assert candidate == tmp_path / expected
+        assert not candidate.exists()
+
+    @pytest.mark.modify_args({'simulate': True})
+    def test_simulated_rename(self, tmp_path, args):
+        source = tmp_path / 'photo-1.png'
+        target = tmp_path / 'photo.png'
+        source.touch()
+        r = exif_rename.Renamer(args)
+        r.rename_file(source, target)
+
+        # Only the simulation has occupied photo.png and freed photo-1.png.
+        assert r.find_unique_filename(tmp_path, 'photo', '.png') == source
+        assert source.exists()
+        assert not target.exists()
+
+
 def check_move(tmp_path, hashes):
     found = 0
     for f in tmp_path.iterdir():
