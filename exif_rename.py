@@ -28,7 +28,7 @@ import subprocess
 import sys
 import typing
 from collections import ChainMap, defaultdict, namedtuple
-from collections.abc import Mapping
+from collections.abc import Mapping, MutableMapping
 from enum import Enum
 from pathlib import Path
 
@@ -391,7 +391,8 @@ def merge_args(args: argparse.Namespace, conffile: str | None = None) \
             # It's okay if there is no config file.
             pass
 
-    combined_args = ChainMap(cmd_args, conf_args, default_conf)
+    combined_args: MutableMapping[str, typing.Any] = ChainMap(
+        cmd_args, conf_args, default_conf)
 
     # Do additional parsing, may raise CommandLineParseException
     combined_args['date_sources'] = parse_date_sources(combined_args)
